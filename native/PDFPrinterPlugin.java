@@ -307,6 +307,3 @@ private void saveBackupResult(
         );
     }
 }
-
-    
-
