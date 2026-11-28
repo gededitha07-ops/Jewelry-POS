@@ -75,7 +75,7 @@ public void savePDF(PluginCall call) {
         webView.stopLoading();
         webView.destroy();
 
-        setEnabled(false);
+        remove();
     }
 };
 
