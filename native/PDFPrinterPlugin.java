@@ -240,72 +240,73 @@ public void savePDF(PluginCall call) {
     }
 
 
-    @ActivityCallback
-    private void saveBackupResult(
-        PluginCall call,
-        ActivityResult result
-    ) {
+@ActivityCallback
+private void saveBackupResult(
+    PluginCall call,
+    ActivityResult result
+) {
 
-        if (call == null) {
-            return;
-        }
-
-        if (result.getResultCode() != Activity.RESULT_OK) {
-            call.reject("Backup saving was cancelled.");
-            return;
-        }
-
-        Intent data = result.getData();
-
-        if (data == null || data.getData() == null) {
-            call.reject("No storage location was selected.");
-            return;
-        }
-
-        Uri uri = data.getData();
-
-        String content = call.getString("content");
-
-        if (content == null || content.isEmpty()) {
-            call.reject("Backup content is unavailable.");
-            return;
-        }
-
-        
-try {
-    byte[] backupBytes =
-        content.getBytes(StandardCharsets.UTF_8);
-
-    if (backupBytes.length == 0) {
-        call.reject("Backup data is empty.");
+    if (call == null) {
         return;
     }
 
-    OutputStream output = getContext()
-        .getContentResolver()
-        .openOutputStream(uri, "wt");
-
-    if (output == null) {
-        call.reject("Unable to open selected storage location.");
+    if (result.getResultCode() != Activity.RESULT_OK) {
+        call.reject("Backup saving was cancelled.");
         return;
     }
 
-    try (OutputStream stream = output) {
-        stream.write(backupBytes);
-        stream.flush();
+    Intent data = result.getData();
+
+    if (data == null || data.getData() == null) {
+        call.reject("No storage location was selected.");
+        return;
     }
 
-    JSObject response = new JSObject();
-    response.put("saved", true);
-    response.put("uri", uri.toString());
-    response.put("bytes", backupBytes.length);
+    Uri uri = data.getData();
 
-    call.resolve(response);
+    String content = call.getString("content");
 
-} catch (Exception e) {
-    call.reject(
-        "Unable to save backup: " + e.getMessage()
-    );
+    if (content == null || content.isEmpty()) {
+        call.reject("Backup content is unavailable.");
+        return;
+    }
+
+    try {
+        byte[] backupBytes =
+            content.getBytes(StandardCharsets.UTF_8);
+
+        if (backupBytes.length == 0) {
+            call.reject("Backup data is empty.");
+            return;
+        }
+
+        OutputStream output = getContext()
+            .getContentResolver()
+            .openOutputStream(uri, "wt");
+
+        if (output == null) {
+            call.reject("Unable to open selected storage location.");
+            return;
+        }
+
+        try (OutputStream stream = output) {
+            stream.write(backupBytes);
+            stream.flush();
+        }
+
+        JSObject response = new JSObject();
+        response.put("saved", true);
+        response.put("uri", uri.toString());
+        response.put("bytes", backupBytes.length);
+
+        call.resolve(response);
+
+    } catch (Exception e) {
+        call.reject(
+            "Unable to save backup: " + e.getMessage()
+        );
+    }
 }
 
+    
 
