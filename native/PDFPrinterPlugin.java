@@ -79,17 +79,6 @@ public void savePDF(PluginCall call) {
     }
 };
 
-if (!(activity instanceof ComponentActivity)) {
-    webView.destroy();
-    call.reject("Back navigation is unavailable.");
-    return;
-}
-
-ComponentActivity componentActivity =
-    (ComponentActivity) activity;
-
-componentActivity.getOnBackPressedDispatcher()
-    .addCallback(componentActivity, backCallback);
 
             webView.setWebViewClient(new WebViewClient() {
 
