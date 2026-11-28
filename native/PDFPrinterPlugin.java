@@ -1,5 +1,11 @@
 package com.jewelrypos.app;
 
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
+import android.print.PrintDocumentInfo;
+import android.print.PageRange;
+import android.print.PrintDocumentAdapter;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -28,6 +34,7 @@ public class PDFPrinterPlugin extends Plugin {
     // ==============================
 
    
+
 @PluginMethod
 public void savePDF(PluginCall call) {
 
@@ -47,9 +54,22 @@ public void savePDF(PluginCall call) {
 
     activity.runOnUiThread(() -> {
 
-        try {
-            WebView webView = new WebView(activity);
+        final WebView webView = new WebView(activity);
+        final boolean[] cleaned = {false};
 
+        Runnable cleanup = () -> {
+            if (cleaned[0]) return;
+            cleaned[0] = true;
+
+            if (webView.getParent() instanceof ViewGroup) {
+                ((ViewGroup) webView.getParent()).removeView(webView);
+            }
+
+            webView.stopLoading();
+            webView.destroy();
+        };
+
+        try {
             webView.setBackgroundColor(android.graphics.Color.WHITE);
             webView.getSettings().setJavaScriptEnabled(false);
 
@@ -60,8 +80,6 @@ public void savePDF(PluginCall call) {
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             );
-            
-
 
             webView.setWebViewClient(new WebViewClient() {
 
@@ -74,7 +92,6 @@ public void savePDF(PluginCall call) {
                     printed = true;
 
                     view.post(() -> {
-
                         try {
                             PrintManager printManager =
                                 (PrintManager) activity.getSystemService(
@@ -82,14 +99,65 @@ public void savePDF(PluginCall call) {
                                 );
 
                             if (printManager == null) {
+                                cleanup.run();
                                 call.reject("Android print service unavailable.");
                                 return;
                             }
 
-                            android.print.PrintDocumentAdapter adapter =
+                            PrintDocumentAdapter originalAdapter =
                                 view.createPrintDocumentAdapter(
                                     "Jewelry-POS-Report"
                                 );
+
+                            PrintDocumentAdapter adapter =
+                                new PrintDocumentAdapter() {
+
+                                @Override
+                                public void onStart() {
+                                    originalAdapter.onStart();
+                                }
+
+                                @Override
+                                public void onLayout(
+                                    PrintAttributes oldAttributes,
+                                    PrintAttributes newAttributes,
+                                    CancellationSignal cancellationSignal,
+                                    LayoutResultCallback callback,
+                                    Bundle extras
+                                ) {
+                                    originalAdapter.onLayout(
+                                        oldAttributes,
+                                        newAttributes,
+                                        cancellationSignal,
+                                        callback,
+                                        extras
+                                    );
+                                }
+
+                                @Override
+                                public void onWrite(
+                                    PageRange[] pages,
+                                    ParcelFileDescriptor destination,
+                                    CancellationSignal cancellationSignal,
+                                    WriteResultCallback callback
+                                ) {
+                                    originalAdapter.onWrite(
+                                        pages,
+                                        destination,
+                                        cancellationSignal,
+                                        callback
+                                    );
+                                }
+
+                                @Override
+                                public void onFinish() {
+                                    try {
+                                        originalAdapter.onFinish();
+                                    } finally {
+                                        activity.runOnUiThread(cleanup);
+                                    }
+                                }
+                            };
 
                             PrintAttributes attributes =
                                 new PrintAttributes.Builder()
@@ -112,6 +180,7 @@ public void savePDF(PluginCall call) {
                             call.resolve(result);
 
                         } catch (Exception e) {
+                            cleanup.run();
                             call.reject(
                                 "PDF printing failed: " + e.getMessage()
                             );
@@ -129,11 +198,42 @@ public void savePDF(PluginCall call) {
             );
 
         } catch (Exception e) {
+            cleanup.run();
             call.reject(
                 "Unable to open PDF printing: " + e.getMessage()
             );
         }
     });
+}
+
+webView.loadDataWithBaseURL(
+
+                "https://localhost/",
+
+                html,
+
+                "text/html",
+
+                "UTF-8",
+
+                null
+
+            );
+
+        } catch (Exception e) {
+
+            cleanup.run();
+
+            call.reject(
+
+                "Unable to open PDF printing: " + e.getMessage()
+
+            );
+
+        }
+
+    });
+
 }
 
     // ==============================
