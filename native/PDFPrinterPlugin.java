@@ -250,28 +250,30 @@ private void saveBackupResult(
         return;
     }
 
-    if (result.getResultCode() != Activity.RESULT_OK) {
-        call.reject("Backup saving was cancelled.");
-        return;
-    }
-
-    Intent data = result.getData();
-
-    if (data == null || data.getData() == null) {
-        call.reject("No storage location was selected.");
-        return;
-    }
-
-    Uri uri = data.getData();
-
-    String content = call.getString("content");
-
-    if (content == null || content.isEmpty()) {
-        call.reject("Backup content is unavailable.");
-        return;
-    }
-
     try {
+
+        if (result == null ||
+            result.getResultCode() != Activity.RESULT_OK) {
+            call.reject("Backup saving was cancelled.");
+            return;
+        }
+
+        Intent data = result.getData();
+
+        if (data == null || data.getData() == null) {
+            call.reject("No storage location was selected.");
+            return;
+        }
+
+        Uri uri = data.getData();
+
+        String content = call.getString("content");
+
+        if (content == null || content.trim().isEmpty()) {
+            call.reject("Backup content is unavailable.");
+            return;
+        }
+
         byte[] backupBytes =
             content.getBytes(StandardCharsets.UTF_8);
 
@@ -280,9 +282,14 @@ private void saveBackupResult(
             return;
         }
 
+        if (getContext() == null) {
+            call.reject("Android storage context is unavailable.");
+            return;
+        }
+
         OutputStream output = getContext()
             .getContentResolver()
-            .openOutputStream(uri, "wt");
+            .openOutputStream(uri, "w");
 
         if (output == null) {
             call.reject("Unable to open selected storage location.");
@@ -302,6 +309,13 @@ private void saveBackupResult(
         call.resolve(response);
 
     } catch (Exception e) {
+
+        android.util.Log.e(
+            "JewelryPOS",
+            "Backup saving failed",
+            e
+        );
+
         call.reject(
             "Unable to save backup: " + e.getMessage()
         );
