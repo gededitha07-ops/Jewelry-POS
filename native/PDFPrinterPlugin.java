@@ -309,29 +309,3 @@ try {
 }
 
 
-            if (output == null) {
-                call.reject("Unable to open selected storage location.");
-                return;
-            }
-
-            try (OutputStream stream = output) {
-                stream.write(
-                    content.getBytes(StandardCharsets.UTF_8)
-                );
-                stream.flush();
-            }
-
-            JSObject response = new JSObject();
-            response.put("saved", true);
-            response.put("uri", uri.toString());
-
-            call.resolve(response);
-
-        } catch (Exception e) {
-            call.reject(
-                "Unable to save backup: " + e.getMessage()
-            );
-        }
-    }
-}
-
