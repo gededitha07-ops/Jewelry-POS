@@ -271,10 +271,43 @@ public void savePDF(PluginCall call) {
             return;
         }
 
-        try {
-            OutputStream output = getContext()
-                .getContentResolver()
-                .openOutputStream(uri, "w");
+        
+try {
+    byte[] backupBytes =
+        content.getBytes(StandardCharsets.UTF_8);
+
+    if (backupBytes.length == 0) {
+        call.reject("Backup data is empty.");
+        return;
+    }
+
+    OutputStream output = getContext()
+        .getContentResolver()
+        .openOutputStream(uri, "wt");
+
+    if (output == null) {
+        call.reject("Unable to open selected storage location.");
+        return;
+    }
+
+    try (OutputStream stream = output) {
+        stream.write(backupBytes);
+        stream.flush();
+    }
+
+    JSObject response = new JSObject();
+    response.put("saved", true);
+    response.put("uri", uri.toString());
+    response.put("bytes", backupBytes.length);
+
+    call.resolve(response);
+
+} catch (Exception e) {
+    call.reject(
+        "Unable to save backup: " + e.getMessage()
+    );
+}
+
 
             if (output == null) {
                 call.reject("Unable to open selected storage location.");
