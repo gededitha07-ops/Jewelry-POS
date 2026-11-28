@@ -61,6 +61,26 @@ public void savePDF(PluginCall call) {
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
             );
+            OnBackPressedCallback backCallback =
+    new OnBackPressedCallback(true) {
+
+    @Override
+    public void handleOnBackPressed() {
+
+        if (webView.getParent() instanceof ViewGroup) {
+            ((ViewGroup) webView.getParent())
+                .removeView(webView);
+        }
+
+        webView.stopLoading();
+        webView.destroy();
+
+        setEnabled(false);
+    }
+};
+
+activity.getOnBackPressedDispatcher()
+    .addCallback(activity, backCallback);
 
             webView.setWebViewClient(new WebViewClient() {
 
