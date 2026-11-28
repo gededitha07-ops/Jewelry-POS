@@ -92,6 +92,7 @@ public void savePDF(PluginCall call) {
                     printed = true;
 
                     view.post(() -> {
+
                         try {
                             PrintManager printManager =
                                 (PrintManager) activity.getSystemService(
@@ -206,35 +207,6 @@ public void savePDF(PluginCall call) {
     });
 }
 
-webView.loadDataWithBaseURL(
-
-                "https://localhost/",
-
-                html,
-
-                "text/html",
-
-                "UTF-8",
-
-                null
-
-            );
-
-        } catch (Exception e) {
-
-            cleanup.run();
-
-            call.reject(
-
-                "Unable to open PDF printing: " + e.getMessage()
-
-            );
-
-        }
-
-    });
-
-}
 
     // ==============================
     // SAVE BACKUP FILE
