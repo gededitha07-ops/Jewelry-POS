@@ -306,7 +306,17 @@ private void saveBackupResult(
         response.put("uri", uri.toString());
         response.put("bytes", backupBytes.length);
 
-        call.resolve(response);
+        android.util.Log.d(
+    "JewelryPOS",
+    "Backup saved successfully. Bytes: " + backupBytes.length
+);
+
+call.resolve(response);
+
+android.util.Log.d(
+    "JewelryPOS",
+    "Backup callback resolved successfully."
+);
 
     } catch (Exception e) {
 
