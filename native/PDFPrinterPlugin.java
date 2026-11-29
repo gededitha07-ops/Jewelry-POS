@@ -249,6 +249,10 @@ private void saveBackupResult(
     if (call == null) {
         return;
     }
+    android.util.Log.d(
+    "JewelryPOS",
+    "saveBackupResult callback started."
+);
 
     try {
 
