@@ -207,132 +207,90 @@ public void savePDF(PluginCall call) {
     });
 }
 
+// ==============================
+// SAVE BACKUP FILE
+// ==============================
 
-    // ==============================
-    // SAVE BACKUP FILE
-    // ==============================
+@PluginMethod
+public void saveBackup(PluginCall call) {
 
-    @PluginMethod
-    public void saveBackup(PluginCall call) {
+    String content = call.getString("content");
+    String fileName = call.getString("fileName");
 
-        String content = call.getString("content");
-        String fileName = call.getString("fileName");
+    if (content == null || content.trim().isEmpty()) {
+        call.reject("Backup content is empty.");
+        return;
+    }
 
-        if (content == null || content.isEmpty()) {
-            call.reject("Backup content is empty.");
-            return;
-        }
+    if (fileName == null || fileName.trim().isEmpty()) {
+        fileName = "Jewelry-POS-Backup.json";
+    }
 
-        if (fileName == null || fileName.isEmpty()) {
-            fileName = "Jewelry-POS-Backup.json";
-        }
-
+    try {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/json");
         intent.putExtra(Intent.EXTRA_TITLE, fileName);
 
-        startActivityForResult(
-            call,
-            intent,
-            "saveBackupResult"
-        );
-    }
+        startActivityForResult(call, intent, "backupResult");
 
+    } catch (Exception e) {
+        call.reject("Unable to open backup location: " + e.getMessage());
+    }
+}
 
 @ActivityCallback
-private void saveBackupResult(
-    PluginCall call,
-    ActivityResult result
-) {
+private void backupResult(PluginCall call, ActivityResult result) {
 
-    if (call == null) {
+    if (call == null) return;
+
+    if (result == null || result.getResultCode() != Activity.RESULT_OK) {
+        call.reject("Backup cancelled.");
         return;
     }
-    android.util.Log.d(
-    "JewelryPOS",
-    "saveBackupResult callback started."
-);
+
+    Intent data = result.getData();
+
+    if (data == null || data.getData() == null) {
+        call.reject("No backup location selected.");
+        return;
+    }
 
     try {
+        String content = call.getString("content");
 
-        if (result == null ||
-            result.getResultCode() != Activity.RESULT_OK) {
-            call.reject("Backup saving was cancelled.");
-            return;
-        }
-
-        Intent data = result.getData();
-
-        if (data == null || data.getData() == null) {
-            call.reject("No storage location was selected.");
+        if (content == null || content.isEmpty()) {
+            call.reject("Backup content is unavailable.");
             return;
         }
 
         Uri uri = data.getData();
 
-        String content = call.getString("content");
+        try (OutputStream output = getContext()
+                .getContentResolver()
+                .openOutputStream(uri, "w")) {
 
-        if (content == null || content.trim().isEmpty()) {
-            call.reject("Backup content is unavailable.");
-            return;
+            if (output == null) {
+                call.reject("Cannot open backup file.");
+                return;
+            }
+
+            byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+            output.write(bytes);
+            output.flush();
+
+            JSObject response = new JSObject();
+            response.put("saved", true);
+            response.put("bytes", bytes.length);
+            response.put("uri", uri.toString());
+
+            call.resolve(response);
         }
-
-        byte[] backupBytes =
-            content.getBytes(StandardCharsets.UTF_8);
-
-        if (backupBytes.length == 0) {
-            call.reject("Backup data is empty.");
-            return;
-        }
-
-        if (getContext() == null) {
-            call.reject("Android storage context is unavailable.");
-            return;
-        }
-
-        OutputStream output = getContext()
-            .getContentResolver()
-            .openOutputStream(uri, "w");
-
-        if (output == null) {
-            call.reject("Unable to open selected storage location.");
-            return;
-        }
-
-        try (OutputStream stream = output) {
-            stream.write(backupBytes);
-            stream.flush();
-        }
-
-        JSObject response = new JSObject();
-        response.put("saved", true);
-        response.put("uri", uri.toString());
-        response.put("bytes", backupBytes.length);
-
-        android.util.Log.d(
-    "JewelryPOS",
-    "Backup saved successfully. Bytes: " + backupBytes.length
-);
-
-call.resolve(response);
-
-android.util.Log.d(
-    "JewelryPOS",
-    "Backup callback resolved successfully."
-);
 
     } catch (Exception e) {
-
-        android.util.Log.e(
-            "JewelryPOS",
-            "Backup saving failed",
-            e
-        );
-
-        call.reject(
-            "Unable to save backup: " + e.getMessage()
-        );
+        android.util.Log.e("JewelryPOS", "Backup error", e);
+        call.reject("Backup failed: " + e.getMessage());
     }
 }
+
 }
