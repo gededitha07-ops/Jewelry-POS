@@ -239,6 +239,7 @@ public void saveBackup(PluginCall call) {
     }
 }
 
+
 @ActivityCallback
 private void backupResult(PluginCall call, ActivityResult result) {
 
@@ -259,38 +260,54 @@ private void backupResult(PluginCall call, ActivityResult result) {
     try {
         String content = call.getString("content");
 
-        if (content == null || content.isEmpty()) {
+        if (content == null || content.trim().isEmpty()) {
             call.reject("Backup content is unavailable.");
+            return;
+        }
+
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+
+        if (bytes.length == 0) {
+            call.reject("Backup data is empty.");
             return;
         }
 
         Uri uri = data.getData();
 
+        if (getContext() == null) {
+            call.reject("Android storage context is unavailable.");
+            return;
+        }
+
+        // Write backup and close the stream before reporting success.
         try (OutputStream output = getContext()
                 .getContentResolver()
-                .openOutputStream(uri, "w")) {
+                .openOutputStream(uri, "wt")) {
 
             if (output == null) {
                 call.reject("Cannot open backup file.");
                 return;
             }
 
-            byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
             output.write(bytes);
             output.flush();
-
-            JSObject response = new JSObject();
-            response.put("saved", true);
-            response.put("bytes", bytes.length);
-            response.put("uri", uri.toString());
-
-            call.resolve(response);
         }
+
+        // Only resolve after the output stream has closed successfully.
+        JSObject response = new JSObject();
+        response.put("saved", true);
+        response.put("bytes", bytes.length);
+        response.put("uri", uri.toString());
+
+        android.util.Log.i(
+            "JewelryPOS",
+            "Backup write completed. Bytes: " + bytes.length
+        );
+
+        call.resolve(response);
 
     } catch (Exception e) {
         android.util.Log.e("JewelryPOS", "Backup error", e);
         call.reject("Backup failed: " + e.getMessage());
     }
-}
-
 }
