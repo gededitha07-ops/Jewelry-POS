@@ -1,4 +1,3 @@
-
 package com.jewelrypos.app;
 
 import android.os.Bundle;
