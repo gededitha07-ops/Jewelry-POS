@@ -4130,15 +4130,36 @@ async function backupJewelryData(){
                 fileName:fileName
             });
 
-            if(!result || result.saved!==true){
-                throw new Error('Android did not confirm backup saving.');
-            }
+            
+if(!result || result.saved!==true){
+    throw new Error('Android did not confirm backup saving.');
+}
 
-            alert(
-                'BACKUP SUCCESSFUL!\n\n'+
-                'File: '+fileName+
-                '\n\nYour backup has been saved to the selected folder.'
-            );
+// Verify the actual backup data size.
+const expectedBytes = new Blob(
+    [json],
+    {type:'application/json;charset=utf-8'}
+).size;
+
+const savedBytes = Number(result.bytes);
+
+if(!Number.isFinite(savedBytes) || savedBytes <= 0){
+    throw new Error('Backup file size is zero or invalid.');
+}
+
+if(savedBytes !== expectedBytes){
+    throw new Error(
+        'Backup size verification failed. Expected '+
+        expectedBytes+' bytes, saved '+savedBytes+' bytes.'
+    );
+}
+
+alert(
+    'BACKUP SUCCESSFUL!\n\n'+
+    'File: '+fileName+
+    '\nSize: '+savedBytes+' bytes'+
+    '\n\nYour backup has been saved to the selected folder.'
+);
 
             return;
         }
