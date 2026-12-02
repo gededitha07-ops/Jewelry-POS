@@ -311,3 +311,4 @@ private void backupResult(PluginCall call, ActivityResult result) {
         call.reject("Backup failed: " + e.getMessage());
     }
 }
+}
