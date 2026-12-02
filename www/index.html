@@ -926,7 +926,7 @@ th {
 
 /* DECORATIVE GOLD CIRCLE */
 #dashboard .stat::after {
-  content: "â";
+  content: "◇";
   position: absolute;
   right: 13px;
   bottom: -23px;
@@ -1475,7 +1475,7 @@ th {
 }
 
 #stock .stat::after {
-  content: "â";
+  content: "◇";
   position: absolute;
   right: 12px;
   bottom: -22px;
@@ -3244,7 +3244,7 @@ function saveStockMovement(){
   productId:product.id,
   item:product.code+' - '+product.name,
   type:typeName,
-  qty:type==='adjust'?`${oldStock} Ã¢ÂÂ ${qty}`:qty,
+  qty:type==='adjust'?`${oldStock} â ${qty}`:qty,
   notes
  });
 
@@ -4315,8 +4315,13 @@ function restoreJewelryData(){
         return;
     }
 
-    if(file.size <= 0 || file.size > JEWELRY_BACKUP_MAX_FILE_SIZE){
-        alert('Invalid backup file size. Maximum allowed size is 25 MB.');
+    // Some Android WebView document providers report file.size as 0
+    // for content:// files even though FileReader can read the file.
+    // Reject only a known oversized value here; verify actual bytes after reading.
+    const reportedSize = Number(file.size);
+    if(Number.isFinite(reportedSize) &&
+       reportedSize > JEWELRY_BACKUP_MAX_FILE_SIZE){
+        alert('Backup file is larger than the 25 MB maximum allowed size.');
         return;
     }
 
@@ -4335,6 +4340,24 @@ function restoreJewelryData(){
         let restoreStarted = false;
 
         try{
+            if(typeof reader.result !== 'string'){
+                throw new Error('The selected backup file could not be read as text.');
+            }
+
+            // Use the bytes actually read, not only file.size supplied by Android.
+            const actualBytes = new Blob(
+                [reader.result],
+                {type:'application/json;charset=utf-8'}
+            ).size;
+
+            if(actualBytes <= 0 ||
+               actualBytes > JEWELRY_BACKUP_MAX_FILE_SIZE){
+                throw new Error(
+                    'Invalid backup file size. Actual size: ' +
+                    actualBytes + ' bytes. Maximum allowed size is 25 MB.'
+                );
+            }
+
             const backup = JSON.parse(reader.result);
 
             if(
@@ -4348,8 +4371,8 @@ function restoreJewelryData(){
                 throw new Error('Invalid or unsupported backup file.');
             }
 
-            // Accept older version 2 files, but ignore unknown keys,
-            // login state and PINs. Only known POS data is restored.
+            // Accept version 2 and 3. Ignore unrelated apps' data,
+            // login state, and PINs; restore only approved Jewelry POS keys.
             const restoreData = {};
 
             for(const [key, value] of Object.entries(backup.data)){
@@ -4365,8 +4388,7 @@ function restoreJewelryData(){
                 throw new Error('Backup contains no recognized Jewelry POS data.');
             }
 
-            // Snapshot only Jewelry POS data keys. Other app data and PINs
-            // are never deleted or modified by this restore operation.
+            // Snapshot only Jewelry POS data keys before making changes.
             for(const key of JEWELRY_BACKUP_KEYS){
                 const value = localStorage.getItem(key);
                 if(value !== null) oldData[key] = value;
@@ -4374,7 +4396,6 @@ function restoreJewelryData(){
 
             restoreStarted = true;
 
-            // Remove current POS data keys, then apply validated backup data.
             for(const key of JEWELRY_BACKUP_KEYS){
                 localStorage.removeItem(key);
             }
@@ -4383,7 +4404,6 @@ function restoreJewelryData(){
                 localStorage.setItem(key, value);
             }
 
-            // Verify every restored value exactly matches the backup.
             for(const [key, value] of Object.entries(restoreData)){
                 if(localStorage.getItem(key) !== value){
                     throw new Error('Restore verification failed: ' + key);
@@ -4392,7 +4412,7 @@ function restoreJewelryData(){
 
             alert(
                 'Backup restored successfully. Application will reload.\n\n' +
-                'PIN settings have been preserved from this device.'
+                'PIN settings and unrelated application data have been preserved.'
             );
             location.reload();
 
@@ -4401,7 +4421,6 @@ function restoreJewelryData(){
 
             if(restoreStarted){
                 try{
-                    // Roll back only Jewelry POS data keys.
                     for(const key of JEWELRY_BACKUP_KEYS){
                         localStorage.removeItem(key);
                     }
@@ -4420,14 +4439,17 @@ function restoreJewelryData(){
 
             alert(
                 'Restore failed: ' +
-                (error?.message || 'Invalid or damaged backup file.') +
-                (restoreStarted ? '\nPrevious Jewelry POS data has been restored.' : '')
+                (error?.message || 'Invalid or damaged backup file.')
             );
         }
     };
 
     reader.onerror = function(){
-        alert('Unable to read backup file.');
+        alert('Unable to read backup file. Please check the file and try again.');
+    };
+
+    reader.onabort = function(){
+        alert('Reading the backup file was cancelled.');
     };
 
     reader.readAsText(file);
