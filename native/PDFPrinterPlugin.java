@@ -17,6 +17,7 @@ import android.webkit.WebViewClient;
 import android.view.ViewGroup;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
 
 import com.getcapacitor.Plugin;
 import androidx.activity.result.ActivityResult;
@@ -279,7 +280,7 @@ private void backupResult(PluginCall call, ActivityResult result) {
             return;
         }
 
-        // Write backup and close the stream before reporting success.
+        // 1. Tulis file backup.
         try (OutputStream output = getContext()
                 .getContentResolver()
                 .openOutputStream(uri, "wt")) {
@@ -293,15 +294,45 @@ private void backupResult(PluginCall call, ActivityResult result) {
             output.flush();
         }
 
-        // Only resolve after the output stream has closed successfully.
+        // 2. Baca kembali file untuk memverifikasi hasil penyimpanan.
+        long savedBytes = 0;
+
+        try (InputStream input = getContext()
+                .getContentResolver()
+                .openInputStream(uri)) {
+
+            if (input == null) {
+                call.reject("Cannot verify the saved backup file.");
+                return;
+            }
+
+            byte[] buffer = new byte[8192];
+            int count;
+
+            while ((count = input.read(buffer)) != -1) {
+                savedBytes += count;
+            }
+        }
+
+        // 3. Pastikan ukuran file benar-benar sesuai.
+        if (savedBytes <= 0 || savedBytes != bytes.length) {
+            call.reject(
+                "Backup verification failed. Expected: "
+                + bytes.length + " bytes, found: "
+                + savedBytes + " bytes."
+            );
+            return;
+        }
+
+        // 4. Kirim konfirmasi setelah verifikasi berhasil.
         JSObject response = new JSObject();
         response.put("saved", true);
-        response.put("bytes", bytes.length);
+        response.put("bytes", savedBytes);
         response.put("uri", uri.toString());
 
         android.util.Log.i(
             "JewelryPOS",
-            "Backup write completed. Bytes: " + bytes.length
+            "Backup verified successfully. Bytes: " + savedBytes
         );
 
         call.resolve(response);
@@ -312,3 +343,4 @@ private void backupResult(PluginCall call, ActivityResult result) {
     }
 }
 }
+
